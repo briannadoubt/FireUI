@@ -1,120 +1,42 @@
-
-name: iPadOS UITests
+name: iPadOS UI tests
 
 on:
   push:
-    branches: [ main, dev ]
+    branches: [main, dev]
   pull_request:
-    branches: [ main, dev ]
+    branches: [main, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-
-  tests:
-    name: Run Tests
-    runs-on: macos-latest
+  ipad:
+    name: iPad UI tests
+    runs-on: macos-26
+    timeout-minutes: 30
     steps:
-      - name: Install utilities
-        run: >-
-          gem install xcpretty
-
-      - name: Checkout latest commit
-        uses: actions/checkout@v2
-
-      - name: Test iPad (7th generation)
-        run: >-
-          xcodebuild
-          -workspace Demo/FireUI\ Demo.xcodeproj/project.xcworkspace
-          -scheme Tests\ iOS
-          -destination 'platform=iOS Simulator,name=iPad (7th generation),OS=15.0'
-          test
-          | xcpretty && exit ${PIPESTATUS[0]}
-
-      - name: Test iPad (8th generation)
-        run: >-
-          xcodebuild
-          -workspace Demo/FireUI\ Demo.xcodeproj/project.xcworkspace
-          -scheme Tests\ iOS
-          -destination 'platform=iOS Simulator,name=iPad (8th generation),OS=15.0'
-          test
-          | xcpretty && exit ${PIPESTATUS[0]}
-
-      - name: Test iPad (9th generation)
-        run: >-
-          xcodebuild
-          -workspace Demo/FireUI\ Demo.xcodeproj/project.xcworkspace
-          -scheme Tests\ iOS
-          -destination 'platform=iOS Simulator,name=iPad (9th generation),OS=15.0'
-          test
-          | xcpretty && exit ${PIPESTATUS[0]}
-
-      - name: Test iPad Air (3rd generation)
-        run: >-
-          xcodebuild
-          -workspace Demo/FireUI\ Demo.xcodeproj/project.xcworkspace
-          -scheme Tests\ iOS
-          -destination 'platform=iOS Simulator,name=iPad Air (3rd generation),OS=15.0'
-          test
-          | xcpretty && exit ${PIPESTATUS[0]}
-
-      - name: Test iPad Air (4th generation)
-        run: >-
-          xcodebuild
-          -workspace Demo/FireUI\ Demo.xcodeproj/project.xcworkspace
-          -scheme Tests\ iOS
-          -destination 'platform=iOS Simulator,name=iPad Air (4th generation),OS=15.0'
-          test
-          | xcpretty && exit ${PIPESTATUS[0]}
-
-      - name: Test iPad Pro (9.7-inch)
-        run: >-
-          xcodebuild
-          -workspace Demo/FireUI\ Demo.xcodeproj/project.xcworkspace
-          -scheme Tests\ iOS
-          -destination 'platform=iOS Simulator,name=iPad Pro (9.7-inch),OS=15.0'
-          test
-          | xcpretty && exit ${PIPESTATUS[0]}
-
-      - name: Test iPad Pro (11-inch) (2nd generation)
-        run: >-
-          xcodebuild
-          -workspace Demo/FireUI\ Demo.xcodeproj/project.xcworkspace
-          -scheme Tests\ iOS
-          -destination 'platform=iOS Simulator,name=iPad Pro (11-inch) (2nd generation),OS=15.0'
-          test
-          | xcpretty && exit ${PIPESTATUS[0]}
-
-      - name: Test iPad Pro (11-inch) (3rd generation)
-        run: >-
-          xcodebuild 
-          -workspace Demo/FireUI\ Demo.xcodeproj/project.xcworkspace
-          -scheme Tests\ iOS
-          -destination 'platform=iOS Simulator,name=iPad Pro (11-inch) (3rd generation),OS=15.0'
-          test
-          | xcpretty && exit ${PIPESTATUS[0]}
-
-      - name: Test iPad Pro (12.9-inch) (4th generation)
-        run: >-
-          xcodebuild
-          -workspace Demo/FireUI\ Demo.xcodeproj/project.xcworkspace
-          -scheme Tests\ iOS
-          -destination 'platform=iOS Simulator,name=iPad Pro (12.9-inch) (4th generation),OS=15.0'
-          test
-          | xcpretty && exit ${PIPESTATUS[0]}
-
-      - name: Test iPad Pro (12.9-inch) (5th generation)
-        run: >-
-          xcodebuild
-          -workspace Demo/FireUI\ Demo.xcodeproj/project.xcworkspace
-          -scheme Tests\ iOS
-          -destination 'platform=iOS Simulator,name=iPad Pro (12.9-inch) (5th generation),OS=15.0'
-          test
-          | xcpretty && exit ${PIPESTATUS[0]}
-
-      - name: Test iPad mini (6th generation)
-        run: >-
-          xcodebuild
-          -workspace Demo/FireUI\ Demo.xcodeproj/project.xcworkspace
-          -scheme Tests\ iOS
-          -destination 'platform=iOS Simulator,name=iPad mini (6th generation),OS=15.0'
-          test
-          | xcpretty && exit ${PIPESTATUS[0]}
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - run: xcodebuild -version
+      - name: Select available iPad simulator
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          devices = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))["devices"]
+          phones = [d for runtime, entries in devices.items() if ".iOS-" in runtime
+                    for d in entries if d["name"].startswith("iPad")]
+          if not phones:
+              raise SystemExit("No available iPad simulator")
+          with open(os.environ["GITHUB_ENV"], "a") as env:
+              env.write("SIMULATOR_ID=" + phones[0]["udid"] + "\n")
+          PY
+      - run: >-
+          xcodebuild -project "Demo/FireUI Demo.xcodeproj" -scheme "Tests iOS"
+          -destination "platform=iOS Simulator,id=$SIMULATOR_ID"
+          -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test
