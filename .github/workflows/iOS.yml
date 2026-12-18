@@ -1,156 +1,54 @@
-
-name: iOS UITests
+name: iOS and macOS UI tests
 
 on:
   push:
-    branches: [ main, dev ]
+    branches: [main, dev]
   pull_request:
-    branches: [ main, dev ]
+    branches: [main, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-
-  tests:
-    name: Run Tests
-    runs-on: macos-latest
+  ios:
+    name: iPhone UI tests
+    runs-on: macos-26
+    timeout-minutes: 30
     steps:
-      - name: Install utilities
-        run: >-
-          gem install xcpretty
-
-      - name: Checkout latest commit
-        uses: actions/checkout@v2
-
-      - name: Test iPhone 8
-        run: >-
-          xcodebuild
-          -workspace Demo/FireUI\ Demo.xcodeproj/project.xcworkspace
-          -scheme Tests\ iOS
-          -destination 'platform=iOS Simulator,name=iPhone 8,OS=15.0'
-          test
-          | xcpretty && exit ${PIPESTATUS[0]}
-
-      - name: Test iPhone 8 Plus
-        run: >-
-          xcodebuild
-          -workspace Demo/FireUI\ Demo.xcodeproj/project.xcworkspace
-          -scheme Tests\ iOS
-          -destination 'platform=iOS Simulator,name=iPhone 8 Plus,OS=15.0'
-          test
-          | xcpretty && exit ${PIPESTATUS[0]}
-
-      - name: Test iPhone 11
-        run: >-
-          xcodebuild
-          -workspace Demo/FireUI\ Demo.xcodeproj/project.xcworkspace
-          -scheme Tests\ iOS
-          -destination 'platform=iOS Simulator,name=iPhone 11,OS=15.0'
-          test
-          | xcpretty && exit ${PIPESTATUS[0]}
-
-      - name: Test iPhone 11 Pro
-        run: >-
-          xcodebuild
-          -workspace Demo/FireUI\ Demo.xcodeproj/project.xcworkspace
-          -scheme Tests\ iOS 
-          -destination 'platform=iOS Simulator,name=iPhone 11 Pro,OS=15.0'
-          test
-          | xcpretty && exit ${PIPESTATUS[0]}
-
-      - name: Test iPhone 11 Pro Max
-        run: >-
-          xcodebuild
-          -workspace Demo/FireUI\ Demo.xcodeproj/project.xcworkspace
-          -scheme Tests\ iOS
-          -destination 'platform=iOS Simulator,name=iPhone 11 Pro Max,OS=15.0'
-          test
-          | xcpretty && exit ${PIPESTATUS[0]}
-
-      - name: Test iPhone 12
-        run: >-
-          xcodebuild
-          -workspace Demo/FireUI\ Demo.xcodeproj/project.xcworkspace
-          -scheme Tests\ iOS
-          -destination 'platform=iOS Simulator,name=iPhone 12,OS=15.0'
-          test
-          | xcpretty && exit ${PIPESTATUS[0]}
-
-      - name: Test iPhone 12 Pro
-        run: >-
-          xcodebuild
-          -workspace Demo/FireUI\ Demo.xcodeproj/project.xcworkspace
-          -scheme Tests\ iOS
-          -destination 'platform=iOS Simulator,name=iPhone 12 Pro,OS=15.0'
-          test
-          | xcpretty && exit ${PIPESTATUS[0]}
-
-      - name: Test iPhone 12 Pro Max
-        run: >-
-          xcodebuild
-          -workspace Demo/FireUI\ Demo.xcodeproj/project.xcworkspace
-          -scheme Tests\ iOS
-          -destination 'platform=iOS Simulator,name=iPhone 12 Pro Max,OS=15.0'
-          test
-          | xcpretty && exit ${PIPESTATUS[0]}
-
-      - name: Test iPhone 12 mini
-        run: >-
-          xcodebuild 
-          -workspace Demo/FireUI\ Demo.xcodeproj/project.xcworkspace
-          -scheme Tests\ iOS
-          -destination 'platform=iOS Simulator,name=iPhone 13 mini,OS=15.0'
-          test
-          | xcpretty && exit ${PIPESTATUS[0]}
-
-      - name: Test iPhone 13
-        run: >-
-          xcodebuild 
-          -workspace Demo/FireUI\ Demo.xcodeproj/project.xcworkspace
-          -scheme Tests\ iOS
-          -destination 'platform=iOS Simulator,name=iPhone 13,OS=15.0'
-          test
-          | xcpretty && exit ${PIPESTATUS[0]}
-
-      - name: Test iPhone 13 Pro
-        run: >-
-          xcodebuild
-          -workspace Demo/FireUI\ Demo.xcodeproj/project.xcworkspace
-          -scheme Tests\ iOS
-          -destination 'platform=iOS Simulator,name=iPhone 13 Pro,OS=15.0'
-          test
-          | xcpretty && exit ${PIPESTATUS[0]}
-
-      - name: Test iPhone 13 Pro Max
-        run: >-
-          xcodebuild
-          -workspace Demo/FireUI\ Demo.xcodeproj/project.xcworkspace
-          -scheme Tests\ iOS
-          -destination 'platform=iOS Simulator,name=iPhone 13 Pro Max,OS=15.0'
-          test
-          | xcpretty && exit ${PIPESTATUS[0]}
-
-      - name: Test iPhone 13 mini
-        run: >-
-          xcodebuild 
-          -workspace Demo/FireUI\ Demo.xcodeproj/project.xcworkspace
-          -scheme Tests\ iOS
-          -destination 'platform=iOS Simulator,name=iPhone 13 mini,OS=15.0'
-          test
-          | xcpretty && exit ${PIPESTATUS[0]}
-
-      - name: Test iPhone SE (2nd generation)
-        run: >-
-          xcodebuild
-          -workspace Demo/FireUI\ Demo.xcodeproj/project.xcworkspace
-          -scheme Tests\ iOS
-          -destination 'platform=iOS Simulator,name=iPhone SE (2nd generation),OS=15.0'
-          test
-          | xcpretty && exit ${PIPESTATUS[0]}
-
-      - name: Test iPod Touch (7th generation)
-        run: >-
-          xcodebuild
-          -workspace Demo/FireUI\ Demo.xcodeproj/project.xcworkspace
-          -scheme Tests\ iOS
-          -destination 'platform=iOS Simulator,name=iPod Touch (7th generation),OS=15.0'
-          test
-          | xcpretty && exit ${PIPESTATUS[0]}
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - run: xcodebuild -version
+      - name: Select available iPhone simulator
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          devices = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))["devices"]
+          phones = [d for runtime, entries in devices.items() if ".iOS-" in runtime
+                    for d in entries if d["name"].startswith("iPhone")]
+          if not phones:
+              raise SystemExit("No available iPhone simulator")
+          with open(os.environ["GITHUB_ENV"], "a") as env:
+              env.write("SIMULATOR_ID=" + phones[0]["udid"] + "\n")
+          PY
+      - run: >-
+          xcodebuild -project "Demo/FireUI Demo.xcodeproj" -scheme "Tests iOS"
+          -destination "platform=iOS Simulator,id=$SIMULATOR_ID"
+          -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test
+  macos:
+    name: macOS tests
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - run: xcodebuild -version
+      - run: >-
+          xcodebuild -project "Demo/FireUI Demo.xcodeproj" -scheme "Tests macOS"
+          -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO test
